@@ -326,6 +326,7 @@ object Validation {
     case object MQEmu          extends Machine { val tpe: VirtualMachineType = VirtualMachineType(QEmu)          }
     case object MXen           extends Machine { val tpe: VirtualMachineType = VirtualMachineType(Xen)           }
     case object MHyperV        extends Machine { val tpe: VirtualMachineType = VirtualMachineType(HyperV)        }
+    case object MBSDJail       extends Machine { val tpe: VirtualMachineType = VirtualMachineType(BSDJail)       }
 
     val values: IndexedSeq[Machine] = findValues
   }

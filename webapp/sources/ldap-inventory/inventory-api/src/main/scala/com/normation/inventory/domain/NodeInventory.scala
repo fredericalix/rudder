@@ -264,9 +264,47 @@ object LinuxType extends Enum[LinuxType] {
   }
 }
 
+/*
+ * The BSD family. We have the same three places where we need to use a "string" name:
+ * - for the object "name" - the historic identifier. It's also used for LDAP serialisation
+ * - and when we parse an inventory - this must be decidable
+ * - and for the UI "brand" name.
+ */
+sealed abstract class BsdType(override val entryName: String, val inventoryParseKey: String)(
+    val displayName: String = entryName
+) extends EnumEntry with OsType {
+  override val kernelName = "BSD"
+  def name: String = entryName // for compat
+}
+
+object BsdType extends Enum[BsdType] {
+
+  case object FreeBSD extends BsdType("FreeBSD", "freebsd")()
+
+  case object UnknownBsdType extends BsdType("UnknownBSD", "unknown bsd")("Other BSD")
+
+  def values: IndexedSeq[BsdType] = findValues
+
+  def allKnownTypes: List[BsdType] = values.filterNot(_ == UnknownBsdType).toList
+
+  /*
+   * Given a BSD OS string, how to find the OS ?
+   */
+  def parseFromInventory(osString: String): OsType = {
+    values
+      .find(t => Strings.CI.contains(osString, t.inventoryParseKey))
+      .getOrElse(UnknownBsdType)
+  }
+
+  def parseFromLdap(os: String): OsType = {
+    withNameInsensitiveOption(os).getOrElse(BsdType.UnknownBsdType)
+  }
+}
+
 /**
  * The different OS type. For now, we know:
  * - Linux
+ * - BSD
  * - Windows.
  * And a joker
  * - Unknown
@@ -298,6 +336,14 @@ final case class Linux(
     override val kernelVersion: Version
 ) extends OsDetails(os, fullName, version, servicePack, kernelVersion)
 
+final case class Bsd(
+    override val os:            OsType,
+    override val fullName:      String,
+    override val version:       Version,
+    override val servicePack:   Option[String],
+    override val kernelVersion: Version
+) extends OsDetails(os, fullName, version, servicePack, kernelVersion)
+
 final case class Windows(
     override val os:            OsType,
     override val fullName:      String,
@@ -320,6 +366,14 @@ object ParseOSType {
 
       case ("linux", x, _) =>
         LinuxType.parseFromInventory(x)
+
+      case ("freebsd", _, _) =>
+        BsdType.FreeBSD
+
+      // when reading back a serialized node (facts repository), the type is the kernelName ("BSD")
+      // and the name is the historic identifier ("FreeBSD", etc)
+      case ("bsd", x, _)     =>
+        BsdType.parseFromInventory(x)
 
       case _ => UnknownOSType
     }
@@ -349,6 +403,15 @@ object ParseOSType {
       case distrib: LinuxType =>
         Linux(
           os = distrib,
+          fullName = fullName,
+          version = version,
+          servicePack = servicePack,
+          kernelVersion = kernelVersion
+        )
+
+      case bsd: BsdType =>
+        Bsd(
+          os = bsd,
           fullName = fullName,
           version = version,
           servicePack = servicePack,

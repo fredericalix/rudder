@@ -922,7 +922,6 @@ objectclass ( InventoryObjectClasses:80.6
   SUP VirtualMachine
   AUXILIARY )
 
-# deprecated, keep id
 objectclass ( InventoryObjectClasses:80.7
   NAME 'BSDJail'
   DESC 'A BSD Jail'
@@ -1078,7 +1077,6 @@ objectclass ( InventoryObjectClasses:24
   SUP unixNode
   STRUCTURAL )
 
-# deprecated, keep id
 objectclass ( InventoryObjectClasses:25
   NAME 'bsdNode'
   DESC 'A node running with BSD as operating system'

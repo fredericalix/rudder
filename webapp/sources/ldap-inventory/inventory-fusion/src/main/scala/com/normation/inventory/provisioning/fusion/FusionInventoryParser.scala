@@ -739,6 +739,7 @@ class FusionInventoryParser(
           case "vmware"          => inventory.machine.copy(machineType = VirtualMachineType(VMWare))
           case "qemu"            => inventory.machine.copy(machineType = VirtualMachineType(QEmu))
           case "hyper-v"         => inventory.machine.copy(machineType = VirtualMachineType(HyperV))
+          case "bsdjail"         => inventory.machine.copy(machineType = VirtualMachineType(BSDJail))
           case "virtuozzo"       => inventory.machine.copy(machineType = VirtualMachineType(Virtuozzo))
           case "openvz"          => inventory.machine.copy(machineType = VirtualMachineType(OpenVZ))
           case "lxc"             => inventory.machine.copy(machineType = VirtualMachineType(LXC))

@@ -13,6 +13,7 @@ properties:
     enum:
       - linux
       - windows
+      - freebsd
       - unknown
   name:
     type: string

@@ -44,6 +44,7 @@ items:
       enum:
         - physical
         - vm
+        - bsdjail
         - hyperv
         - qemu
         - vbox
@@ -65,6 +66,7 @@ items:
           type: string
           description: The kind of virtual machine for the node
           enum:
+            - bsdjail
             - hyperv
             - qemu
             - vbox

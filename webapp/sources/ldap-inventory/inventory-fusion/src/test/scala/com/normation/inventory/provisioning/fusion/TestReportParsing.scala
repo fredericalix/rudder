@@ -40,6 +40,7 @@ package com.normation.inventory.provisioning.fusion
 import com.normation.errors.*
 import com.normation.inventory.domain.*
 import com.normation.inventory.domain.AgentType.*
+import com.normation.inventory.domain.BsdType.*
 import com.normation.inventory.domain.LinuxType.*
 import com.normation.inventory.domain.WindowsType.*
 import com.normation.utils.StringUuidGeneratorImpl
@@ -147,6 +148,14 @@ class TestInventoryParsing extends Specification with Loggable {
         (inventory.node.main.osDetails must beEqualTo(pair._2)) and
         (inventory.node.agents must haveSize(1))
       }.foreach
+    }
+
+    "have the correct OS and machine type for a FreeBSD node" in {
+      val inventory = parseRun("fusion-inventories/freebsd-2015-10-25-23-42-29.ocs")
+      (inventory.node.main.osDetails must beEqualTo(
+        Bsd(FreeBSD, "freebsd", new Version("10.2-RELEASE"), None, new Version("10.2-RELEASE"))
+      )) and
+      (inventory.machine.machineType must beEqualTo(VirtualMachineType(VmType.BSDJail)))
     }
   }
 

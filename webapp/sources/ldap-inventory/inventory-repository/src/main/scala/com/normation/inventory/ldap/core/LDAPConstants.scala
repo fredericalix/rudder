@@ -199,6 +199,7 @@ object LDAPConstants {
   val OC_WINDOWS_NODE = "windowsNode"
   val OC_UNIX_NODE    = "unixNode"
   val OC_LINUX_NODE   = "linuxNode"
+  val OC_BSD_NODE     = "bsdNode"
   val OC_MACHINE      = "machine"
   val OC_PM           = "physicalMachine"
   val OC_VM           = "virtualMachine"
@@ -223,6 +224,7 @@ object LDAPConstants {
   val OC_VM_VMWARE     = "vmWare"
   val OC_VM_QEMU       = "qemu"
   val OC_VM_HYPERV     = "hyperV"
+  val OC_VM_BSDJAIL    = "bsdJail"
   val OC_VM_LXC        = "lxc"
   val OC_VM_VIRTUOZZO  = "virtuozzo"
   val OC_VM_OPENVZ     = "openvz"
@@ -252,6 +254,7 @@ object LDAPConstants {
   val OC_OC_VM_VMWARE:     LDAPObjectClass = OC.createObjectClass(OC_VM_VMWARE, OC(OC_VM))
   val OC_OC_VM_QEMU:       LDAPObjectClass = OC.createObjectClass(OC_VM_QEMU, OC(OC_VM))
   val OC_OC_VM_HYPERV:     LDAPObjectClass = OC.createObjectClass(OC_VM_HYPERV, OC(OC_VM))
+  val OC_OC_VM_BSDJAIL:    LDAPObjectClass = OC.createObjectClass(OC_VM_BSDJAIL, OC(OC_VM))
   val OC_OC_VM_LXC:        LDAPObjectClass = OC.createObjectClass(OC_VM_LXC, OC(OC_VM))
   val OC_OC_VM_VIRTUOZZO:  LDAPObjectClass = OC.createObjectClass(OC_VM_VIRTUOZZO, OC(OC_VM))
   val OC_OC_VM_OPENVZ:     LDAPObjectClass = OC.createObjectClass(OC_VM_OPENVZ, OC(OC_VM))
@@ -271,6 +274,7 @@ object LDAPConstants {
     OC_VM_VMWARE,
     OC_VM_QEMU,
     OC_VM_HYPERV,
+    OC_VM_BSDJAIL,
     OC_VM_LXC,
     OC_VM_VIRTUOZZO,
     OC_VM_OPENVZ
@@ -397,6 +401,7 @@ object LDAPConstants {
 
   OC.createObjectClass(OC_UNIX_NODE, sup = OC(OC_NODE))
   OC.createObjectClass(OC_LINUX_NODE, sup = OC(OC_UNIX_NODE))
+  OC.createObjectClass(OC_BSD_NODE, sup = OC(OC_UNIX_NODE))
 
   OC.createObjectClass(
     OC_OU,
