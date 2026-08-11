@@ -82,13 +82,23 @@ bundle agent sysctl_value(key, value, filename, option) {
       "sysctl_get_query"                  string => "${paths.sysctl} -n ${key} # Get value (expect ${value}, option ${option})";
       "sysctl_check_query"                string => "${paths.sysctl} -n ${key} # Check value (expect ${value}, option ${option})";
       "canonified_key"                    string => canonify("key");
+    # FreeBSD has no /etc/sysctl.d, values are persisted in /etc/sysctl.conf
+    freebsd::
+      "sysctl_file_path"                  string => "/etc/sysctl.conf";
+    !freebsd::
       "sysctl_file_path"                  string => "/etc/sysctl.d/${filename}.conf";
+    any::
       "getKey"                            string => canonify("get${key}");
       "checkKey"                          string => canonify("check${key}");
       # reloading the configuration. In info we let it output its output
-    info|debug::
+    # FreeBSD has no "sysctl --system", apply the value directly with -w
+    freebsd.(info|debug)::
+      "sysctl_reload"                     string => "${paths.sysctl} -w ${key}=${value}  # Reload value ${key} (expect ${value}, option ${option})";
+    freebsd.!(info|debug)::
+      "sysctl_reload"                     string => "${paths.sysctl} -w ${key}=${value}  > /dev/null # Reload value ${key} (expect ${value}, option ${option})";
+    !freebsd.(info|debug)::
       "sysctl_reload"                     string => "${paths.sysctl} --system  # Reload value ${key} (expect ${value}, option ${option})";
-    !(info|debug)::
+    !freebsd.!(info|debug)::
       "sysctl_reload"                     string => "${paths.sysctl} --system  > /dev/null # Reload value ${key} (expect ${value}, option ${option})";
     any::
       # read
@@ -105,8 +115,9 @@ bundle agent sysctl_value(key, value, filename, option) {
 
   classes:
       # Sanity check : need sysctl.d folder, need redhat7 or more, debian 7 or more, sles12 or more
+      # FreeBSD is supported through /etc/sysctl.conf instead of /etc/sysctl.d
       "sysctl_d_exists"   expression => isdir("/etc/sysctl.d");
-      "can_edit"          expression => "sysctl_d_exists.!(debian_3|debian_4|debian_5|debian_6|redhat_3|redhat_4|redhat_5|redhat_6|sles_9|sles_10|sles_11|ubuntu_12|ubuntu_10|aix|solaris)";
+      "can_edit"          expression => "(freebsd|sysctl_d_exists).!(debian_3|debian_4|debian_5|debian_6|redhat_3|redhat_4|redhat_5|redhat_6|sles_9|sles_10|sles_11|ubuntu_12|ubuntu_10|aix|solaris)";
       "check_smaller"     expression => strcmp(string_downcase("${option}"), "min");
       "check_larger"      expression => strcmp(string_downcase("${option}"), "max");
 
@@ -189,8 +200,8 @@ bundle agent sysctl_value(key, value, filename, option) {
 
     pass3.can_edit::
       "${report_data.method_id}" usebundle => log_rudder_v4("${key}", "Set sysctl value for key ${key}, using file ${filename} with option ${option}", "");
-    pass3.!sysctl_d_exists::
+    pass3.!freebsd.!sysctl_d_exists::
       "${report_data.method_id}" usebundle => log_rudder_v4("${key}", "Set sysctl value for key ${key} is not supported on this system as /etc/sysctl.d doesn't exist", "");
-    pass3.sysctl_d_exists.!can_edit::
+    pass3.!freebsd.sysctl_d_exists.!can_edit::
       "${report_data.method_id}" usebundle => log_rudder_v4("${key}", "Set sysctl value for key ${key} is not supported on this platform (even though /etc/sysctl.d exists)", "");
 }

@@ -37,6 +37,10 @@ bundle agent file_check_symlinkto(path, target)
 {
   vars:
       "class_prefix" string => canonify("file_check_symlinkto_${path}");
+    freebsd::
+      # FreeBSD readlink has no -f option, realpath resolves the symlink instead
+      "real_path"    string => execresult("/bin/realpath \"${path}\"", "noshell");
+    !freebsd::
       "real_path"    string => execresult("/bin/readlink -f \"${path}\"", "noshell");
 
   classes:

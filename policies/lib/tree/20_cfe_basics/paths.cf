@@ -28,8 +28,13 @@ bundle common ncf_paths
 
       "path[augtool]" string => "/opt/rudder/bin/augtool",
                           if => fileexists("/opt/rudder/bin/augtool");
+      # augtool is in /usr/local/bin on FreeBSD (installed from ports/packages)
+      "path[augtool]" string => "/usr/local/bin/augtool",
+                      unless => fileexists("/opt/rudder/bin/augtool"),
+                          if => "freebsd";
       "path[augtool]" string => "/usr/bin/augtool",
-                      unless => fileexists("/opt/rudder/bin/augtool");
+                      unless => fileexists("/opt/rudder/bin/augtool"),
+                          if => "!freebsd";
 
       "path[head]" string => "/usr/bin/head";
       "path[tail]" string => "/usr/bin/tail";

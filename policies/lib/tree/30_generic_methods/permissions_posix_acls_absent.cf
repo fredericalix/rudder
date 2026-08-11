@@ -127,7 +127,8 @@ bundle agent permissions_posix_acls_absent(path, recursive)
 
       "getfacl_present"        expression => isexecutable("${paths.getfacl}");
       "setfacl_present"        expression => isexecutable("${paths.setfacl}");
-      "acls_binary_present"    expression => "getfacl_present.setfacl_present";
+      # FreeBSD getfacl/setfacl exist but use incompatible (non-GNU) flags: report unsupported instead
+      "acls_binary_present"    expression => "getfacl_present.setfacl_present.!freebsd";
       "is_recursive"           expression => strcmp("true", "${recursive}");
       "files_found"            expression => isgreaterthan("${file_list_length}", "0");
       "max_range_is_null"      expression => strcmp("${max_range}", "0");
@@ -178,7 +179,9 @@ bundle agent permissions_posix_acls_absent(path, recursive)
       "${report_data.method_id}" usebundle => log_rudder_v4("${path}", "${report_string}${const.endl}Clean POSIX acls recursively on ${path}", "");
      pass3.is_recursive.!files_found.acls_binary_present::
       "${report_data.method_id}" usebundle => log_rudder_v4("${path}", "Could not find any file or directory matching ${path}, clean POSIX acl recursively on ${path}", "");
-     pass3.!acls_binary_present::
+     pass3.freebsd::
+      "${report_data.method_id}" usebundle => log_rudder_v4("${path}", "Clean POSIX acls on ${path} is not supported on FreeBSD (GNU getfacl/setfacl flags are not available)", "");
+     pass3.!freebsd.!acls_binary_present::
       "${report_data.method_id}" usebundle => log_rudder_v4("${path}", "No binaries for setfacl/getfacl could be found in ${paths.setfacl} nor ${paths.getfacl}, clean POSIX acl recursively on ${path}", "");
 
      # Non-recursive report

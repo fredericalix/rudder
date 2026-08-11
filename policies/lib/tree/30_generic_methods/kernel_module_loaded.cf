@@ -41,13 +41,27 @@ bundle agent kernel_module_loaded(name)
       "pass1" expression => "any";
 
     pass1.!pass2::
-      "${c_name}_was_loaded"  expression => returnszero("/sbin/lsmod | cut -d ' '  -f 1 | ${paths.path[grep]} -q ^${name}$ #Initial check for loading ${name}", "useshell");
+      "${c_name}_was_loaded"  expression => returnszero("/sbin/lsmod | cut -d ' '  -f 1 | ${paths.path[grep]} -q ^${name}$ #Initial check for loading ${name}", "useshell"),
+                                  if => "!freebsd";
+      # FreeBSD: kldstat -m checks by module name
+      "${c_name}_was_loaded"  expression => returnszero("/sbin/kldstat -m ${name} > /dev/null 2>&1 #Initial check for loading ${name}", "useshell"),
+                                  if => "freebsd";
       "${c_name}_unload"      expression => returnszero("/sbin/modprobe ${name}", "useshell"),
         if => and( "!${c_name}_was_loaded",
+                   "!freebsd",
+                   "!(global_dry_run|dry_run)"
+                 );
+      # FreeBSD: load the module with kldload
+      "${c_name}_unload"      expression => returnszero("/sbin/kldload ${name}", "useshell"),
+        if => and( "!${c_name}_was_loaded",
+                   "freebsd",
                    "!(global_dry_run|dry_run)"
                  );
     pass3::
-      "${c_name}_is_loaded" expression => returnszero("/sbin/lsmod | cut -d ' '  -f 1 | ${paths.path[grep]} -q ^${name}$ #Final check for loading ${name}", "useshell");
+      "${c_name}_is_loaded" expression => returnszero("/sbin/lsmod | cut -d ' '  -f 1 | ${paths.path[grep]} -q ^${name}$ #Final check for loading ${name}", "useshell"),
+                                if => "!freebsd";
+      "${c_name}_is_loaded" expression => returnszero("/sbin/kldstat -m ${name} > /dev/null 2>&1 #Final check for loading ${name}", "useshell"),
+                                if => "freebsd";
 
   methods:
     "pass3.!${c_name}_is_loaded"::

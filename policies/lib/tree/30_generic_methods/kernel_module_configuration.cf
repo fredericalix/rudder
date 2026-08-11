@@ -79,11 +79,17 @@ bundle agent kernel_module_configuration(name, configuration)
       "pass1" expression => "any";
 
   methods:
-    pass3::
+    pass3.!freebsd::
       "${report_data.method_id}" usebundle => call_method("file_block_present_in_section");
       "${report_data.method_id}" usebundle => file_block_present_in_section("${conf_file}", "${start_section}", "${end_section}", "${configuration}");
       "${report_data.method_id}" usebundle => call_method_classes("${class_prefix}");
       "${report_data.method_id}" usebundle => call_method_classes_caller;
       "${report_data.method_id}" usebundle => call_method_end("file_block_present_in_section");
       "${report_data.method_id}" usebundle => log_rudder_v4("${name}", "Check that the kernel module ${name} configuration is correct", "");
+
+    # FreeBSD has no modprobe.d equivalent; fail cleanly instead of pretending success
+    pass3.freebsd::
+      "${report_data.method_id}" usebundle => _classes_failure("${class_prefix}");
+      "${report_data.method_id}" usebundle => _classes_failure("${report_data.method_id}");
+      "${report_data.method_id}" usebundle => log_rudder_v4("${name}", "Kernel module configuration is not supported on FreeBSD (modprobe.d does not exist on this system)", "");
 }

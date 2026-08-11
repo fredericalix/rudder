@@ -47,6 +47,8 @@ bundle agent group_absent(name)
       "${report_data.method_id}" usebundle => log_rudder_v4("${name}", "Group ${name} absent", "");
 
   commands:
-    pass2.group_present::
+    pass2.group_present.freebsd::
+      "${paths.path[pw]} groupdel ${name}" classes => classes_generic_two("${report_data.method_id}", "${class_prefix}");
+    pass2.group_present.!freebsd::
       "/usr/sbin/groupdel ${name}" classes => classes_generic_two("${report_data.method_id}", "${class_prefix}");
 }

@@ -47,7 +47,14 @@ bundle agent user_present(login)
       "${login}"
          policy => "present",
         classes => classes_generic_two("${report_data.method_id}", "${class_prefix}"),
-             if => "!user_exists.!group_exists";
+             if => "!freebsd.!user_exists.!group_exists";
+
+  commands:
+    # FreeBSD: users: promises rely on Linux-only useradd, use pw(8) instead
+    pass1.!pass2.freebsd.!user_exists.!group_exists::
+      "${paths.path[pw]} useradd ${login}"
+        contain => in_shell_and_silent,
+         classes => classes_generic_two("${report_data.method_id}", "${class_prefix}");
 
   methods:
     pass3.!user_exists.group_exists::

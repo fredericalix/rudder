@@ -83,12 +83,20 @@ bundle agent user_secondary_groups(login, groups, force) {
       "pass1" expression => "any";
 
   users:
-    pass2::
+    pass2.!freebsd::
       "${login}"
                   policy => "present",
         groups_secondary => { @{group_list} },
                  classes => classes_generic_two("${class_prefix}", "${report_data.method_id}"),
                       if => "purge_other_groups.user_and_groups_exist";
+
+  commands:
+    # FreeBSD: users: promises rely on Linux-only usermod, use pw(8) instead.
+    # pw usermod -G sets the complete list of supplementary groups.
+    pass2.freebsd.purge_other_groups.user_and_groups_exist::
+      "${paths.path[pw]} usermod ${login} -G ${groups}"
+        contain => in_shell_and_silent,
+         classes => classes_generic_two("${class_prefix}", "${report_data.method_id}");
 
   methods:
     # Without enforce, fallback to user_group, we need to use another bundle since we are using an iterator (group_list) here

@@ -32,17 +32,30 @@ bundle agent user_absent(login)
       "class_prefix" string => canonify("user_absent_${login}");
 
   classes:
+      "user_exists" expression => userexists("${login}");
+
       "pass3" expression => "pass2";
       "pass2" expression => "pass1";
       "pass1" expression => "any";
 
   users:
-    pass3::
+    pass3.!freebsd::
       "${login}"
          policy => "absent",
         classes => classes_generic_two("${report_data.method_id}", "${class_prefix}");
 
+  commands:
+    # FreeBSD: users: promises rely on Linux-only userdel, use pw(8) instead
+    pass3.freebsd.user_exists::
+      "${paths.path[pw]} userdel ${login}"
+        contain => in_shell_and_silent,
+         classes => classes_generic_two("${report_data.method_id}", "${class_prefix}");
+
   methods:
+    pass3.freebsd.!user_exists::
+      "${report_data.method_id}" usebundle => _classes_success("${report_data.method_id}");
+      "${report_data.method_id}" usebundle => _classes_success("${class_prefix}");
+
     pass3::
       "${report_data.method_id}" usebundle => log_rudder_v4("${login}", "User ${login} absent", "");
 

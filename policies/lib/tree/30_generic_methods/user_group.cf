@@ -54,6 +54,11 @@ bundle agent user_group(login, group_name) {
 
       "inner_result" string => "inner_${report_data.method_id}";
 
+    freebsd::
+      # FreeBSD: usermod does not exist, pw groupmod -m adds a member to a group
+      "add_user_to_group_cmd" string => "${paths.path[pw]} groupmod ${group_name} -m ${login}";
+
+    !freebsd::
       "add_user_to_group_cmd" string => "${paths.usermod} -a -G ${group_name} ${login}";
 
 

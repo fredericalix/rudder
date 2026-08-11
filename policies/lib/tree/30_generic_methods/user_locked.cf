@@ -36,23 +36,40 @@ bundle agent user_locked(login)
   classes:
       "user_exists" expression => userexists("${login}");
 
+    freebsd.user_exists::
+      # pw lock marks locked accounts with a "*LOCKED*" prefix in /etc/master.passwd
+      "already_locked" expression => returnszero("${paths.path[grep]} -q '^${login}:\*LOCKED\*' /etc/master.passwd", "useshell");
+
+    any::
       "pass3" expression => "pass2";
       "pass2" expression => "pass1";
       "pass1" expression => "any";
 
   users:
+    pass3.!freebsd::
       "${login}"
          policy => "locked",
         classes => classes_generic_two("${report_data.method_id}", "${class_prefix}"),
              if => "user_exists";
+
+  commands:
+    # FreeBSD: users: promises rely on Linux-only usermod, use pw(8) instead
+    pass1.!pass2.freebsd.user_exists.!already_locked::
+      "${paths.path[pw]} lock ${login}"
+        contain => in_shell_and_silent,
+         classes => classes_generic_two("${report_data.method_id}", "${class_prefix}");
 
   methods:
     pass3.!user_exists::
       "${report_data.method_id}" usebundle => _classes_failure("${report_data.method_id}");
       "${report_data.method_id}" usebundle => _classes_failure("${class_prefix}");
       "${report_data.method_id}" usebundle => log_rudder_v4("${login}", "User ${login} does not exist. Cannot lock user ${login}", "");
-     
-    pass3.user_exists:: 
+
+    pass3.freebsd.already_locked::
+      "${report_data.method_id}" usebundle => _classes_success("${report_data.method_id}");
+      "${report_data.method_id}" usebundle => _classes_success("${class_prefix}");
+
+    pass3.user_exists::
       "${report_data.method_id}" usebundle => log_rudder_v4("${login}", "User ${login} locked", "");
 
 }

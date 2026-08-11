@@ -31,13 +31,20 @@ bundle agent user_primary_group(login, primary_group)
 {
   vars:
       "class_prefix"  string => canonify("user_primary_group_${login}");
-      
+
+    freebsd.user_and_group_exist::
+      "current_group" string => execresult("${ncf_paths.path[id]} -gn ${login}", "useshell");
+
   classes:
       "user_exists"  expression => userexists("${login}");
       "group_exists" expression => groupexists("${primary_group}");
 
       "user_and_group_exist" expression => "user_exists.group_exists";
 
+    freebsd.user_and_group_exist::
+      "group_ok" expression => strcmp("${current_group}", "${primary_group}");
+
+    any::
       "pass3" expression => "pass2";
       "pass2" expression => "pass1";
       "pass1" expression => "any";
@@ -48,7 +55,15 @@ bundle agent user_primary_group(login, primary_group)
                policy => "present",
         group_primary => "${primary_group}",
               classes => classes_generic_two("${report_data.method_id}", "${class_prefix}"),
-                   if => "user_and_group_exist";
+                   if => "!freebsd.user_and_group_exist";
+
+  commands:
+    # FreeBSD: users: promises rely on Linux-only usermod, use pw(8) instead
+    # Runs at pass2 so that current_group (and thus group_ok) is already evaluated
+    pass2.!pass3.freebsd.user_and_group_exist.!group_ok::
+      "${paths.path[pw]} usermod ${login} -g ${primary_group}"
+        contain => in_shell_and_silent,
+         classes => classes_generic_two("${report_data.method_id}", "${class_prefix}");
 
   methods:
     pass3.!user_and_group_exist::
@@ -63,6 +78,10 @@ bundle agent user_primary_group(login, primary_group)
 
       "${report_data.method_id}" usebundle => log_rudder_v4("${login}", "User ${login} and group ${primary_group} do not exist. Can't set user ${login} primary_group to ${primary_group}", ""),
                                         if => "!user_exists.!group_exists";
+
+    pass3.freebsd.group_ok::
+      "${report_data.method_id}" usebundle => _classes_success("${report_data.method_id}");
+      "${report_data.method_id}" usebundle => _classes_success("${class_prefix}");
 
     pass3.user_and_group_exist::
       "${report_data.method_id}" usebundle => log_rudder_v4("${login}", "User ${login} primary_group set to ${primary_group}", "");
