@@ -55,6 +55,9 @@ bundle agent kernel_module_enabled_at_boot(name)
       "pass2" expression => "pass1";
       "pass1" expression => "any";
 
+    pass1.!pass2.freebsd::
+      "already_enabled" expression => returnszero("test \"`${paths.path[sysrc]} -n ${name}_load 2>/dev/null`\" = YES #Check if ${name} is enabled at boot", "useshell");
+
   methods:
     pass3.systemd::
       "${report_data.method_id}" usebundle => call_method("file_ensure_lines_present");
@@ -64,8 +67,23 @@ bundle agent kernel_module_enabled_at_boot(name)
       "${report_data.method_id}" usebundle => call_method_end("file_ensure_lines_present");
       "${report_data.method_id}" usebundle => log_rudder_v4("${name}", "Ensure that kernel module ${name} is enabled on the system", "");
 
-    pass3.!systemd::
+    pass3.freebsd.already_enabled::
+      "${report_data.method_id}" usebundle => _classes_success("${class_prefix}");
+      "${report_data.method_id}" usebundle => _classes_success("${report_data.method_id}");
+      "${report_data.method_id}" usebundle => log_rudder_v4("${name}", "Ensure that kernel module ${name} is enabled on the system", "");
+
+    pass3.freebsd.!already_enabled::
+      "${report_data.method_id}" usebundle => log_rudder_v4("${name}", "Ensure that kernel module ${name} is enabled on the system", "");
+
+    pass3.!(systemd|freebsd)::
       "${report_data.method_id}" usebundle => _classes_failure("${class_prefix}");
       "${report_data.method_id}" usebundle => _classes_failure("${report_data.method_id}");
       "${report_data.method_id}" usebundle => log_rudder_v4("${name}", "This method is not supported on non-systemd systems", "");
+
+  commands:
+    # FreeBSD: modules are loaded at boot via a <name>_load="YES" rc.conf entry
+    pass1.!pass2.freebsd.!already_enabled::
+      "${paths.path[sysrc]} ${name}_load=YES"
+        contain => in_shell_and_silent,
+         classes => classes_generic_two("${report_data.method_id}", "${class_prefix}");
 }

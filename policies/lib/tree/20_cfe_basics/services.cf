@@ -115,6 +115,13 @@ bundle agent ncf_services(service, action)
     # Boot actions
     ###########################################################################
 
+    # FreeBSD (rc.conf via sysrc)
+    pass1.freebsd.is_boot_action::
+      "freebsd_action_cmd[enable]"     string => "${paths.path[sysrc]} ${service}_enable=YES";
+      "freebsd_action_cmd[disable]"    string => "${paths.path[sysrc]} ${service}_enable=NO";
+      "freebsd_action_cmd[is-enabled]" string => "test \"`${paths.path[sysrc]} -n ${service}_enable 2>/dev/null`\" = YES";
+      "action_command"                 string => "${freebsd_action_cmd[${action}]}";
+      "method"                         string => "sysrc";
     # chkconfig
     pass1.is_boot_action.(!systemctl_utility_present|is_init_service).!is_upstart_service.!svcadm_utility_present.chkconfig_utility_present::
       "chkconfig_action_cmd[enable]"     string => "${paths.path[chkconfig]} ${service} on";
@@ -148,9 +155,18 @@ bundle agent ncf_services(service, action)
     # Non-boot actions
     ###########################################################################
 
+    # FreeBSD (service(8) with one* commands, which work without rc.conf entries)
+    pass1.freebsd.!is_boot_action::
+      "action_command" string => "${paths.path[service]} ${service} one${action}",
+                           if => "!is_check_action";
+      # is-active is mapped to "onestatus"
+      "action_command" string => "${paths.path[service]} ${service} onestatus",
+                           if => "is_check_action";
+      "method"         string => "service (rc.d)";
+
     # service
     # WARN: Some actions may not be supported by the init script
-    pass1.!is_boot_action.(!systemctl_utility_present|is_init_service).!is_upstart_service.!svcadm_utility_present.service_utility_present::
+    pass1.!freebsd.!is_boot_action.(!systemctl_utility_present|is_init_service).!is_upstart_service.!svcadm_utility_present.service_utility_present::
       "action_command" string => "${paths.path[service]} ${service} ${action}",
                            if => "!is_check_action";
       # is-active is mapped to "status"

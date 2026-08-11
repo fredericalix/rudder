@@ -48,6 +48,8 @@ bundle agent group_present(name)
       "${report_data.method_id}" usebundle => log_rudder_v4("${name}", "Group ${name} present", "");
 
   commands:
-    pass1.!pass2.!group_present::
+    pass1.!pass2.!group_present.freebsd::
+      "${paths.path[pw]} groupadd ${name}" classes => classes_generic_two("${report_data.method_id}", "${class_prefix}");
+    pass1.!pass2.!group_present.!freebsd::
       "/usr/sbin/groupadd ${name}" classes => classes_generic_two("${report_data.method_id}", "${class_prefix}");
 }

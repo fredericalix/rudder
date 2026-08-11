@@ -34,25 +34,44 @@ bundle agent user_shell(login, shell)
       "class_prefix"          string => canonify("user_shell_${login}");
       "result_classes_prefix"  slist => {"${class_prefix}", "${report_data.method_id}"};
 
+    freebsd.user_exists::
+      # shell is field 10 of the pw usershow colon-separated output
+      "current_shell"         string => execresult("${paths.path[pw]} usershow ${login} | ${paths.path[cut]} -d: -f10", "useshell");
+
   classes:
       "user_exists" expression => userexists("${login}");
-      
+
+    freebsd.user_exists::
+      "shell_ok" expression => strcmp("${current_shell}", "${shell}");
+
+    any::
       "pass3" expression => "pass2";
       "pass2" expression => "pass1";
       "pass1" expression => "any";
 
   users:
+    pass3.!freebsd::
       "${login}"
          policy => "present",
           shell => "${shell}",
         classes => classes_generic_two("${report_data.method_id}", "${class_prefix}"),
              if => "user_exists";
 
+  commands:
+    # FreeBSD: users: promises rely on Linux-only usermod, use pw(8) instead
+    pass3.freebsd.user_exists.!shell_ok::
+      "${paths.path[pw]} usermod ${login} -s ${shell}"
+        contain => in_shell_and_silent,
+         classes => classes_generic_two("${report_data.method_id}", "${class_prefix}");
+
   methods:
     pass3.!user_exists::
       "${report_data.method_id}" usebundle => _classes_failure("${result_classes_prefix}");
       "${report_data.method_id}" usebundle => log_rudder_v4("${login}", "User ${login} does not exist. Can't set user ${login} shell to ${shell}", "");
-    
+
+    pass3.freebsd.shell_ok::
+      "${report_data.method_id}" usebundle => _classes_success("${result_classes_prefix}");
+
     pass3.user_exists::
       "${report_data.method_id}" usebundle => log_rudder_v4("${login}", "User ${login} shell set to ${shell}", "");
 }

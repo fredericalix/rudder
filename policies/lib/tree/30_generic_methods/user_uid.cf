@@ -53,7 +53,14 @@ bundle agent user_uid(login, uid)
          policy => "present",
             uid => "${uid}",
         classes => classes_generic_two("${report_data.method_id}", "${class_prefix}"),
-             if => "user_exists_uid_ok.user_diff_uid";
+             if => "!freebsd.user_exists_uid_ok.user_diff_uid";
+
+  commands:
+    # FreeBSD: users: promises rely on Linux-only usermod, use pw(8) instead
+    pass1.!pass2.freebsd.user_exists_uid_ok.user_diff_uid::
+      "${paths.path[pw]} usermod ${login} -u ${uid}"
+        contain => in_shell_and_silent,
+         classes => classes_generic_two("${report_data.method_id}", "${class_prefix}");
 
   methods:
 

@@ -156,7 +156,7 @@ get_package_data() {
             # fi
         else
             pkg query --file "${PKG}"  'Name=%n\nVersion=%v\nArchitecture=%q' | \
-                                      sed -e 's/=freebsd:[0-9]*:/=:/' \
+                                      sed -e 's/=[Ff]ree[Bb][Ss][Dd]:[0-9]*:/=/' \
                                       -e 's/:x86:32/i386/' \
                                       -e 's/:x86:64/amd64/'
 
@@ -177,7 +177,7 @@ case "${CMD}" in
         ;;
     list-installed)
         pkg query -a 'Name=%n\nVersion=%v\nArchitecture=%q' | \
-            sed -e 's/=freebsd:[0-9]*:/=:/' \
+            sed -e 's/=[Ff]ree[Bb][Ss][Dd]:[0-9]*:/=/' \
                 -e 's/:x86:32/i386/' \
                 -e 's/:x86:64/amd64/'
 

@@ -41,8 +41,16 @@ bundle agent environment_variable_present(name, value)
       "/etc/environment"
         create    => "true",
         edit_line => set_variable_values("environment_variable_present.array"),
-        classes   => classes_generic_two("${report_data.method_id}", "${class_prefix}");
+        classes   => classes_generic_two("${report_data.method_id}", "${class_prefix}"),
+             if   => "!freebsd";
 
   methods:
-    "${report_data.method_id}" usebundle => log_rudder_v4("${name}", "Define environment variable ${name} to ${value}", "");
+    # /etc/environment is specific to PAM-based systems and is not read on FreeBSD
+    freebsd::
+      "${report_data.method_id}" usebundle => _classes_failure("${class_prefix}");
+      "${report_data.method_id}" usebundle => _classes_failure("${report_data.method_id}");
+      "${report_data.method_id}" usebundle => log_rudder_v4("${name}", "Define environment variable ${name} to ${value} is not supported on FreeBSD (/etc/environment is not used on this system)", "");
+
+    !freebsd::
+      "${report_data.method_id}" usebundle => log_rudder_v4("${name}", "Define environment variable ${name} to ${value}", "");
 }

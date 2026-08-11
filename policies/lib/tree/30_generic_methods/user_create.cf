@@ -41,12 +41,20 @@ bundle agent user_create(login, description, home, group, shell, locked)
       "policy"       string => ifelse(strcmp("true", "${locked}"), "locked", "present");
 
   classes:
+      "user_exists"      expression => userexists("${login}");
+      "locked_requested" expression => strcmp("true", "${locked}");
+
+    freebsd.locked_requested::
+      # pw lock marks locked accounts with a "*LOCKED*" prefix in /etc/master.passwd
+      "already_locked" expression => returnszero("${paths.path[grep]} -q '^${login}:\*LOCKED\*' /etc/master.passwd", "useshell");
+
+    any::
       "pass3" expression => "pass2";
       "pass2" expression => "pass1";
       "pass1" expression => "any";
 
   users:
-    pass3::
+    pass3.!freebsd::
       "${login}"
                policy => "${policy}",
           description => "${description}",
@@ -55,7 +63,30 @@ bundle agent user_create(login, description, home, group, shell, locked)
                 shell => "${shell}",
               classes => classes_generic_two("${report_data.method_id}", "${class_prefix}");
 
+  commands:
+    # FreeBSD: users: promises rely on Linux-only useradd, use pw(8) instead
+    pass3.freebsd.!user_exists::
+      "${paths.path[pw]} useradd ${login} -c '${description}' -d '${home}' -g ${group} -s ${shell}"
+        contain => in_shell_and_silent,
+         classes => classes_generic_two("${report_data.method_id}", "${class_prefix}");
+
+    # Lock the user when requested and not already locked (pw lock fails on
+    # an already locked account). Runs after the useradd above, so it covers
+    # both pre-existing and newly created users.
+    pass3.freebsd.locked_requested.!already_locked::
+      "${paths.path[pw]} lock ${login}"
+        contain => in_shell_and_silent,
+         classes => classes_generic_two("${report_data.method_id}", "${class_prefix}");
+
   methods:
+    pass3.freebsd.user_exists.!locked_requested::
+      "${report_data.method_id}" usebundle => _classes_success("${report_data.method_id}");
+      "${report_data.method_id}" usebundle => _classes_success("${class_prefix}");
+
+    pass3.freebsd.user_exists.locked_requested.already_locked::
+      "${report_data.method_id}" usebundle => _classes_success("${report_data.method_id}");
+      "${report_data.method_id}" usebundle => _classes_success("${class_prefix}");
+
     pass3::
       "${report_data.method_id}" usebundle => log_rudder_v4("${login}", "Creation of user ${login}", "");
 
