@@ -47,6 +47,7 @@ properties:
     enum:
       - physical
       - vm
+      - bsdjail
       - hyperv
       - qemu
       - vbox

@@ -148,6 +148,7 @@ sealed abstract class VmType(override val entryName: String) extends EnumEntry {
 }
 
 object VmType extends Enum[VmType] {
+  case object BSDJail       extends VmType("bsdjail")   { override def displayName: String = "BSD Jail"        }
   case object HyperV        extends VmType("hyperv")    { override def displayName: String = "Hyper-V"         }
   case object LXC           extends VmType("lxc")       { override def displayName: String = "LXC"             }
   case object OpenVZ        extends VmType("openvz")    { override def displayName: String = "OpenVz"          }

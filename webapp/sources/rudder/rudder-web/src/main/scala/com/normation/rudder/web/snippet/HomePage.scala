@@ -40,6 +40,7 @@ package com.normation.rudder.web.snippet
 //lift std import
 import bootstrap.liftweb.RudderConfig
 import com.normation.box.*
+import com.normation.inventory.domain.BsdType
 import com.normation.inventory.domain.LinuxType
 import com.normation.inventory.domain.NodeId
 import com.normation.inventory.domain.PhysicalMachineType
@@ -343,6 +344,7 @@ class HomePage extends SecureExtendableSnippet[HomePage] with StatefulSnippet wi
   def inventoryInfo(nodes: Map[NodeId, CoreNodeFact]): NodeSeq = {
 
     val osTypes = {
+      BsdType.allKnownTypes :::
       LinuxType.allKnownTypes :::
       WindowsType.allKnownTypes
     }

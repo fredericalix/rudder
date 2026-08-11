@@ -441,6 +441,7 @@ class InventoryMapper(
       case VirtualMachineType(VMWare)        => OC_OC_VM_VMWARE
       case VirtualMachineType(QEmu)          => OC_OC_VM_QEMU
       case VirtualMachineType(HyperV)        => OC_OC_VM_HYPERV
+      case VirtualMachineType(BSDJail)       => OC_OC_VM_BSDJAIL
       case VirtualMachineType(OpenVZ)        => OC_OC_VM_OPENVZ
       case VirtualMachineType(Virtuozzo)     => OC_OC_VM_VIRTUOZZO
       case VirtualMachineType(LXC)           => OC_OC_VM_LXC
@@ -458,6 +459,7 @@ class InventoryMapper(
         case LDAPObjectClass(OC_VM_VMWARE, _, _, _)     => VirtualMachineType(VMWare)
         case LDAPObjectClass(OC_VM_QEMU, _, _, _)       => VirtualMachineType(QEmu)
         case LDAPObjectClass(OC_VM_HYPERV, _, _, _)     => VirtualMachineType(HyperV)
+        case LDAPObjectClass(OC_VM_BSDJAIL, _, _, _)    => VirtualMachineType(BSDJail)
         case LDAPObjectClass(OC_VM_LXC, _, _, _)        => VirtualMachineType(LXC)
         case LDAPObjectClass(OC_VM_VIRTUOZZO, _, _, _)  => VirtualMachineType(Virtuozzo)
         case LDAPObjectClass(OC_VM_OPENVZ, _, _, _)     => VirtualMachineType(OpenVZ)
@@ -701,6 +703,11 @@ class InventoryMapper(
         linux.addValues(A_OS_NAME, os.name)
         linux
 
+      case Bsd(os, osFullName, osVersion, osServicePack, kernelVersion) =>
+        val bsd = dit.NODES.NODE.bsdModel(server.main.id)
+        bsd.addValues(A_OS_NAME, os.name)
+        bsd
+
       case Windows(
             os,
             osFullName,
@@ -872,6 +879,10 @@ class InventoryMapper(
                        } else if (entry.isA(OC_LINUX_NODE)) {
                          val os = LinuxType.parseFromLdap(osName)
                          Right(Linux(os, osFullName, osVersion, osServicePack, kernelVersion))
+
+                       } else if (entry.isA(OC_BSD_NODE)) {
+                         val os = BsdType.parseFromLdap(osName)
+                         Right(Bsd(os, osFullName, osVersion, osServicePack, kernelVersion))
 
                        } else if (entry.isA(OC_NODE)) {
                          Right(UnknownOS(osFullName, osVersion, osServicePack, kernelVersion))

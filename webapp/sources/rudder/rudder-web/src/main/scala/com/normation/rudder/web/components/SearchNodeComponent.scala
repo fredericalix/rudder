@@ -39,6 +39,7 @@ package com.normation.rudder.web.components
 
 import bootstrap.liftweb.RudderConfig
 import com.normation.box.*
+import com.normation.inventory.domain.BsdType
 import com.normation.inventory.domain.LinuxType
 import com.normation.inventory.domain.OsType
 import com.normation.inventory.ldap.core.LDAPConstants.*
@@ -898,6 +899,7 @@ object SearchNodeComponent {
               x match {
                 // add linux: for linux
                 case _: LinuxType => "Linux - " + x.displayName
+                case _: BsdType   => "BSD - " + x.displayName
                 // nothing special for windows
                 case _ => x.displayName
               }

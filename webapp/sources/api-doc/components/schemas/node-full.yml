@@ -110,6 +110,7 @@ properties:
         enum:
           - Windows
           - Linux
+          - BSD
       name:
         type: string
         description: Operating system name (distribution on Linux, etc.)

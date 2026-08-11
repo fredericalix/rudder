@@ -168,6 +168,12 @@ final case class InventoryDit(val BASE_DN: DN, val SOFTWARE_BASE_DN: DN, val nam
         mod
       }
 
+      def bsdModel(id: NodeId): LDAPEntry = {
+        val mod = model(id)
+        mod.addValues(A_OC, OC.objectClassNames(OC_BSD_NODE)*)
+        mod
+      }
+
       def windowsModel(id: NodeId): LDAPEntry = {
         val mod = model(id)
         mod.addValues(A_OC, OC.objectClassNames(OC_WINDOWS_NODE)*)
