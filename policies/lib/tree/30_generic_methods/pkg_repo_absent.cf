@@ -1,0 +1,60 @@
+#####################################################################################
+# Copyright 2026 Normation SAS
+#####################################################################################
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, Version 3.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+#
+#####################################################################################
+
+# @name pkg repository absent
+# @description Ensure a pkg(8) repository configuration is absent (FreeBSD only)
+# @documentation Remove the repository configuration file
+# `/usr/local/etc/pkg/repos/<name>.conf`.
+#
+# The method reports:
+# * success if the repository file is absent
+# * repaired if the file was removed
+# * error if the file could not be removed, or on non-FreeBSD systems
+#
+# @parameter name Repository name (used as file and repository identifier)
+#
+# @class_prefix pkg_repo_absent
+# @class_parameter name
+# @agent_support = ["cfengine-community"]
+
+bundle agent pkg_repo_absent(name)
+{
+  vars:
+      "class_prefix" string => canonify("pkg_repo_absent_${name}");
+
+  classes:
+      "pass3"        expression => "pass2";
+      "pass2"        expression => "pass1";
+      "pass1"        expression => "any";
+
+  files:
+    freebsd::
+      "/usr/local/etc/pkg/repos/${name}.conf"
+        delete  => tidy,
+        classes => classes_generic_two("${report_data.method_id}", "${class_prefix}");
+
+  methods:
+    pass3.freebsd::
+      "${report_data.method_id}" usebundle => log_rudder_v4("${name}", "Remove pkg repository ${name}", "");
+
+    # pkg(8) repositories are specific to FreeBSD
+    pass3.!freebsd::
+      "${report_data.method_id}" usebundle => _classes_failure("${report_data.method_id}");
+      "${report_data.method_id}" usebundle => _classes_failure("${class_prefix}");
+      "${report_data.method_id}" usebundle => log_rudder_v4("${name}", "Remove pkg repository ${name} is only supported on FreeBSD", "");
+}

@@ -1,0 +1,87 @@
+#####################################################################################
+# Copyright 2026 Normation SAS
+#####################################################################################
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, Version 3.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+#
+#####################################################################################
+
+# @name pkg repository present
+# @description Ensure a pkg(8) repository is configured (FreeBSD only)
+# @documentation Write a repository configuration file in
+# `/usr/local/etc/pkg/repos/<name>.conf` so that pkg(8) can install packages
+# from it. The whole file is managed by this method; manual changes are
+# overwritten.
+#
+# The generated file looks like:
+#
+# ```
+# myrepo: {
+#   url: "https://pkg.example.com/FreeBSD:15:amd64/latest",
+#   enabled: yes
+# }
+# ```
+#
+# The method reports:
+# * success if the repository file already has the expected content
+# * repaired if the file was created or updated
+# * error if the file could not be written, or on non-FreeBSD systems
+#
+# @parameter name    Repository name (used as file and repository identifier)
+# @parameter url     Repository URL (e.g. https://pkg.example.com/FreeBSD:15:amd64/latest)
+# @parameter enabled Enable the repository (true) or keep it configured but disabled (false)
+# @parameter_constraint enabled "select" : [ "true", "false" ]
+#
+# @class_prefix pkg_repo_present
+# @class_parameter name
+# @agent_support = ["cfengine-community"]
+
+bundle agent pkg_repo_present(name, url, enabled)
+{
+  vars:
+      "class_prefix" string => canonify("pkg_repo_present_${name}");
+
+      "enabled_str"  string => "yes",
+                         if => strcmp("${enabled}", "true");
+      "enabled_str"  string => "no",
+                     unless => strcmp("${enabled}", "true");
+
+      "content"      string => "${name}: {
+  url: \"${url}\",
+  enabled: ${enabled_str}
+}
+";
+
+  classes:
+      "pass3"        expression => "pass2";
+      "pass2"        expression => "pass1";
+      "pass1"        expression => "any";
+
+  files:
+    freebsd::
+      "/usr/local/etc/pkg/repos/${name}.conf"
+        create  => "true",
+        content => "${content}",
+        perms   => mog("644", "root", "wheel"),
+        classes => classes_generic_two("${report_data.method_id}", "${class_prefix}");
+
+  methods:
+    pass3.freebsd::
+      "${report_data.method_id}" usebundle => log_rudder_v4("${name}", "Configure pkg repository ${name} (${url})", "");
+
+    # pkg(8) repositories are specific to FreeBSD
+    pass3.!freebsd::
+      "${report_data.method_id}" usebundle => _classes_failure("${report_data.method_id}");
+      "${report_data.method_id}" usebundle => _classes_failure("${class_prefix}");
+      "${report_data.method_id}" usebundle => log_rudder_v4("${name}", "Configure pkg repository ${name} is only supported on FreeBSD", "");
+}
