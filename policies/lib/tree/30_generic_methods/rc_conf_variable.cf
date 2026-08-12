@@ -1,0 +1,69 @@
+#####################################################################################
+# Copyright 2026 Normation SAS
+#####################################################################################
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, Version 3.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+#
+#####################################################################################
+
+# @name rc.conf variable
+# @description Enforce the value of a variable in /etc/rc.conf (FreeBSD only)
+# @documentation Set a variable in `/etc/rc.conf` using sysrc(8), which safely
+# edits the file in place. This is the canonical way to configure services and
+# system options on FreeBSD (e.g. `sshd_enable=YES`).
+#
+# The method reports:
+# * success if the variable is already set to the given value
+# * repaired if the variable was set or updated
+# * error if the variable could not be set, or on non-FreeBSD systems
+#
+# @parameter name  Variable name (e.g. sshd_enable)
+# @parameter value Variable value (e.g. YES)
+#
+# @class_prefix rc_conf_variable
+# @class_parameter name
+# @agent_support = ["cfengine-community"]
+
+bundle agent rc_conf_variable(name, value)
+{
+  vars:
+      "class_prefix"  string => canonify("rc_conf_variable_${name}");
+
+  classes:
+      "pass3"         expression => "pass2";
+      "pass2"         expression => "pass1";
+      "pass1"         expression => "any";
+
+    pass1.!pass2.freebsd::
+      # sysrc -c returns 0 only if the variable is set to the given value
+      "correct_value" expression => returnszero("${paths.path[sysrc]} -c '${name}=${value}' 2>/dev/null", "useshell");
+
+  commands:
+    pass1.!pass2.freebsd.!correct_value::
+      "${paths.path[sysrc]} '${name}=${value}'"
+        classes => classes_generic_two("${report_data.method_id}", "${class_prefix}");
+
+  methods:
+    pass3.freebsd.correct_value::
+      "${report_data.method_id}" usebundle => _classes_success("${report_data.method_id}");
+      "${report_data.method_id}" usebundle => _classes_success("${class_prefix}");
+
+    pass3.freebsd::
+      "${report_data.method_id}" usebundle => log_rudder_v4("${name}", "Set ${name}=${value} in /etc/rc.conf", "");
+
+    # rc.conf and sysrc(8) are specific to FreeBSD
+    pass3.!freebsd::
+      "${report_data.method_id}" usebundle => _classes_failure("${report_data.method_id}");
+      "${report_data.method_id}" usebundle => _classes_failure("${class_prefix}");
+      "${report_data.method_id}" usebundle => log_rudder_v4("${name}", "Set ${name}=${value} in /etc/rc.conf is only supported on FreeBSD", "");
+}

@@ -1,0 +1,67 @@
+#####################################################################################
+# Copyright 2026 Normation SAS
+#####################################################################################
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, Version 3.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+#
+#####################################################################################
+
+# @name ZFS dataset present
+# @description Ensure a ZFS dataset exists (FreeBSD only)
+# @documentation Create a ZFS dataset with `zfs create -p` if it does not exist
+# (parent datasets are created as needed). To enforce properties on the dataset,
+# use the `zfs_dataset_property` method.
+#
+# The method reports:
+# * success if the dataset already exists
+# * repaired if the dataset was created
+# * error if the dataset could not be created, or on non-FreeBSD systems
+#
+# @parameter name Dataset name (e.g. zroot/jails/web)
+#
+# @class_prefix zfs_dataset_present
+# @class_parameter name
+# @agent_support = ["cfengine-community"]
+
+bundle agent zfs_dataset_present(name)
+{
+  vars:
+      "class_prefix"  string => canonify("zfs_dataset_present_${name}");
+
+  classes:
+      "pass3"         expression => "pass2";
+      "pass2"         expression => "pass1";
+      "pass1"         expression => "any";
+
+    pass1.!pass2.freebsd::
+      "exists"        expression => returnszero("${paths.path[zfs]} list -H -o name '${name}' >/dev/null 2>&1", "useshell");
+
+  commands:
+    pass1.!pass2.freebsd.!exists::
+      "${paths.path[zfs]} create -p '${name}'"
+        classes => classes_generic_two("${report_data.method_id}", "${class_prefix}");
+
+  methods:
+    pass3.freebsd.exists::
+      "${report_data.method_id}" usebundle => _classes_success("${report_data.method_id}");
+      "${report_data.method_id}" usebundle => _classes_success("${class_prefix}");
+
+    pass3.freebsd::
+      "${report_data.method_id}" usebundle => log_rudder_v4("${name}", "Create ZFS dataset ${name}", "");
+
+    # ZFS support is only provided on FreeBSD for now
+    pass3.!freebsd::
+      "${report_data.method_id}" usebundle => _classes_failure("${report_data.method_id}");
+      "${report_data.method_id}" usebundle => _classes_failure("${class_prefix}");
+      "${report_data.method_id}" usebundle => log_rudder_v4("${name}", "Create ZFS dataset ${name} is only supported on FreeBSD", "");
+}

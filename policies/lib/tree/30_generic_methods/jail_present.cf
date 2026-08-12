@@ -1,0 +1,139 @@
+#####################################################################################
+# Copyright 2026 Normation SAS
+#####################################################################################
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, Version 3.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+#
+#####################################################################################
+
+# @name Jail present
+# @description Ensure a jail is configured and running (FreeBSD only)
+# @documentation Write a per-jail configuration file in
+# `/etc/jail.conf.d/<name>.conf`, enable the jail service with
+# `sysrc jail_enable=YES` and start the jail with `service jail start`.
+#
+# The generated file looks like:
+#
+# ```
+# web {
+#   host.hostname = "web.example.com";
+#   path = "/jails/web";
+#   ip4.addr = "10.0.0.2";
+#   mount.devfs;
+#   persist;
+# }
+# ```
+#
+# `persist` is set so that the jail keeps running once its init
+# (`/bin/sh /etc/rc`, the default) has completed.
+# Prerequisite: the jail root directory (`path`) must already contain an
+# installed userland, otherwise the jail fails to start and the method
+# reports an error.
+#
+# The method reports:
+# * success if the jail is configured as expected and already running
+# * repaired if the configuration was written or the jail was started
+# * error if a step failed, or on non-FreeBSD systems
+#
+# @parameter name     Jail name
+# @parameter path     Jail root directory (must contain an installed userland)
+# @parameter hostname Jail hostname
+# @parameter ip4      Jail IPv4 address (leave empty for no dedicated address)
+# @parameter_constraint ip4 "allow_empty_string" : true
+#
+# @class_prefix jail_present
+# @class_parameter name
+# @agent_support = ["cfengine-community"]
+
+bundle agent jail_present(name, path, hostname, ip4)
+{
+  vars:
+      "class_prefix" string => canonify("jail_present_${name}");
+
+      "cfg"          string => "/etc/jail.conf.d/${name}.conf";
+
+      "ip4_line"     string => "  ip4.addr = \"${ip4}\";
+",
+                     unless => strcmp("${ip4}", "");
+      "ip4_line"     string => "",
+                         if => strcmp("${ip4}", "");
+
+      "content"      string => "${name} {
+  host.hostname = \"${hostname}\";
+  path = \"${path}\";
+${ip4_line}  mount.devfs;
+  persist;
+}
+";
+
+  classes:
+      "pass3"        expression => "pass2";
+      "pass2"        expression => "pass1";
+      "pass1"        expression => "any";
+
+    pass1.!pass2.freebsd::
+      # sysrc -c returns 0 only if the variable is set to the given value
+      "jail_enabled" expression => returnszero("${paths.path[sysrc]} -c 'jail_enable=YES' 2>/dev/null", "useshell");
+
+    pass2.!pass3.freebsd::
+      "running"      expression => returnszero("${paths.path[jls]} -j '${name}' >/dev/null 2>&1", "useshell");
+
+    pass3.freebsd::
+      "jail_failed"  expression => or( "${class_prefix}_cfg_error",
+                                       "${class_prefix}_enable_error",
+                                       "${class_prefix}_start_error"
+                                     );
+      "jail_changed" expression => or( "${class_prefix}_cfg_repaired",
+                                       "${class_prefix}_enable_repaired",
+                                       "${class_prefix}_start_repaired"
+                                     );
+
+  files:
+    pass1.freebsd::
+      "${cfg}"
+        create  => "true",
+        content => "${content}",
+        perms   => mog("644", "root", "wheel"),
+        classes => classes_generic("${class_prefix}_cfg");
+
+  commands:
+    pass1.!pass2.freebsd.!jail_enabled::
+      "${paths.path[sysrc]} 'jail_enable=YES'"
+        classes => classes_generic("${class_prefix}_enable");
+
+    pass2.!pass3.freebsd.!running::
+      "${paths.path[service]} jail start '${name}'"
+        classes => classes_generic("${class_prefix}_start");
+
+  methods:
+    pass3.freebsd.jail_failed::
+      "${report_data.method_id}" usebundle => _classes_failure("${report_data.method_id}");
+      "${report_data.method_id}" usebundle => _classes_failure("${class_prefix}");
+
+    pass3.freebsd.!jail_failed.jail_changed::
+      "${report_data.method_id}" usebundle => _classes_repaired("${report_data.method_id}");
+      "${report_data.method_id}" usebundle => _classes_repaired("${class_prefix}");
+
+    pass3.freebsd.!jail_failed.!jail_changed::
+      "${report_data.method_id}" usebundle => _classes_success("${report_data.method_id}");
+      "${report_data.method_id}" usebundle => _classes_success("${class_prefix}");
+
+    pass3.freebsd::
+      "${report_data.method_id}" usebundle => log_rudder_v4("${name}", "Jail ${name} configured and running", "");
+
+    # jails are specific to FreeBSD
+    pass3.!freebsd::
+      "${report_data.method_id}" usebundle => _classes_failure("${report_data.method_id}");
+      "${report_data.method_id}" usebundle => _classes_failure("${class_prefix}");
+      "${report_data.method_id}" usebundle => log_rudder_v4("${name}", "Jail ${name} is only supported on FreeBSD", "");
+}

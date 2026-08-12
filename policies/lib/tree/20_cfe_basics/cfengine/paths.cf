@@ -292,6 +292,8 @@ bundle common paths
       "path[service]"  string => "/usr/sbin/service";
       "path[sysrc]"    string => "/usr/sbin/sysrc";
       "path[pw]"       string => "/usr/sbin/pw";
+      "path[jls]"      string => "/usr/sbin/jls";
+      "path[jail]"     string => "/usr/sbin/jail";
       "path[augtool]"  string => "/usr/local/bin/augtool";
       "path[zpool]"    string => "/sbin/zpool";
       "path[zfs]"      string => "/sbin/zfs";

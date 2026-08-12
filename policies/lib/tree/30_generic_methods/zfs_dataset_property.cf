@@ -1,0 +1,69 @@
+#####################################################################################
+# Copyright 2026 Normation SAS
+#####################################################################################
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, Version 3.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+#
+#####################################################################################
+
+# @name ZFS dataset property
+# @description Enforce the value of a ZFS dataset property (FreeBSD only)
+# @documentation Set a property on an existing ZFS dataset with `zfs set`.
+# The current value is read with `zfs get` and only updated when different.
+#
+# The method reports:
+# * success if the property already has the given value
+# * repaired if the property was updated
+# * error if the property could not be set (unknown dataset or property,
+#   read-only property, ...), or on non-FreeBSD systems
+#
+# @parameter dataset  Dataset name (e.g. zroot/jails/web)
+# @parameter property Property name (e.g. compression, quota, mountpoint)
+# @parameter value    Property value (e.g. lz4)
+#
+# @class_prefix zfs_dataset_property
+# @class_parameter dataset
+# @agent_support = ["cfengine-community"]
+
+bundle agent zfs_dataset_property(dataset, property, value)
+{
+  vars:
+      "class_prefix"  string => canonify("zfs_dataset_property_${dataset}_${property}");
+
+  classes:
+      "pass3"         expression => "pass2";
+      "pass2"         expression => "pass1";
+      "pass1"         expression => "any";
+
+    pass1.!pass2.freebsd::
+      "correct_value" expression => returnszero("test \"`${paths.path[zfs]} get -H -o value '${property}' '${dataset}' 2>/dev/null`\" = '${value}'", "useshell");
+
+  commands:
+    pass1.!pass2.freebsd.!correct_value::
+      "${paths.path[zfs]} set '${property}=${value}' '${dataset}'"
+        classes => classes_generic_two("${report_data.method_id}", "${class_prefix}");
+
+  methods:
+    pass3.freebsd.correct_value::
+      "${report_data.method_id}" usebundle => _classes_success("${report_data.method_id}");
+      "${report_data.method_id}" usebundle => _classes_success("${class_prefix}");
+
+    pass3.freebsd::
+      "${report_data.method_id}" usebundle => log_rudder_v4("${dataset}", "Set ZFS property ${property}=${value} on dataset ${dataset}", "");
+
+    # ZFS support is only provided on FreeBSD for now
+    pass3.!freebsd::
+      "${report_data.method_id}" usebundle => _classes_failure("${report_data.method_id}");
+      "${report_data.method_id}" usebundle => _classes_failure("${class_prefix}");
+      "${report_data.method_id}" usebundle => log_rudder_v4("${dataset}", "Set ZFS property ${property}=${value} on dataset ${dataset} is only supported on FreeBSD", "");
+}

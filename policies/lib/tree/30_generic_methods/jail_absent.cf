@@ -1,0 +1,102 @@
+#####################################################################################
+# Copyright 2026 Normation SAS
+#####################################################################################
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, Version 3.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+#
+#####################################################################################
+
+# @name Jail absent
+# @description Ensure a jail is stopped and its configuration removed (FreeBSD only)
+# @documentation Stop the jail if it is running (with `service jail stop` when a
+# configuration file exists, with `jail -r` otherwise) and remove its
+# configuration file `/etc/jail.conf.d/<name>.conf`.
+# The jail root directory and the global `jail_enable` setting are left
+# untouched.
+#
+# The method reports:
+# * success if the jail is not running and has no configuration file
+# * repaired if the jail was stopped or its configuration was removed
+# * error if a step failed, or on non-FreeBSD systems
+#
+# @parameter name Jail name
+#
+# @class_prefix jail_absent
+# @class_parameter name
+# @agent_support = ["cfengine-community"]
+
+bundle agent jail_absent(name)
+{
+  vars:
+      "class_prefix" string => canonify("jail_absent_${name}");
+
+      "cfg"          string => "/etc/jail.conf.d/${name}.conf";
+
+  classes:
+      "pass3"        expression => "pass2";
+      "pass2"        expression => "pass1";
+      "pass1"        expression => "any";
+
+    pass1.!pass2.freebsd::
+      "running"      expression => returnszero("${paths.path[jls]} -j '${name}' >/dev/null 2>&1", "useshell");
+      "cfg_exists"   expression => fileexists("${cfg}");
+
+    pass3.freebsd::
+      "jail_failed"  expression => or( "${class_prefix}_stop_error",
+                                       "${class_prefix}_remove_error",
+                                       "${class_prefix}_cfg_error"
+                                     );
+      "jail_changed" expression => or( "${class_prefix}_stop_repaired",
+                                       "${class_prefix}_remove_repaired",
+                                       "${class_prefix}_cfg_repaired"
+                                     );
+
+  commands:
+    # With a configuration file, stop the jail cleanly through the rc script
+    pass1.!pass2.freebsd.running.cfg_exists::
+      "${paths.path[service]} jail stop '${name}'"
+        classes => classes_generic("${class_prefix}_stop");
+
+    # Without a configuration file, the rc script cannot stop the jail, remove it directly
+    pass1.!pass2.freebsd.running.!cfg_exists::
+      "${paths.path[jail]} -r '${name}'"
+        classes => classes_generic("${class_prefix}_remove");
+
+  files:
+    pass2.freebsd.cfg_exists::
+      "${cfg}"
+        delete  => tidy,
+        classes => classes_generic("${class_prefix}_cfg");
+
+  methods:
+    pass3.freebsd.jail_failed::
+      "${report_data.method_id}" usebundle => _classes_failure("${report_data.method_id}");
+      "${report_data.method_id}" usebundle => _classes_failure("${class_prefix}");
+
+    pass3.freebsd.!jail_failed.jail_changed::
+      "${report_data.method_id}" usebundle => _classes_repaired("${report_data.method_id}");
+      "${report_data.method_id}" usebundle => _classes_repaired("${class_prefix}");
+
+    pass3.freebsd.!jail_failed.!jail_changed::
+      "${report_data.method_id}" usebundle => _classes_success("${report_data.method_id}");
+      "${report_data.method_id}" usebundle => _classes_success("${class_prefix}");
+
+    pass3.freebsd::
+      "${report_data.method_id}" usebundle => log_rudder_v4("${name}", "Jail ${name} stopped and unconfigured", "");
+
+    # jails are specific to FreeBSD
+    pass3.!freebsd::
+      "${report_data.method_id}" usebundle => _classes_failure("${report_data.method_id}");
+      "${report_data.method_id}" usebundle => _classes_failure("${class_prefix}");
+      "${report_data.method_id}" usebundle => log_rudder_v4("${name}", "Jail ${name} is only supported on FreeBSD", "");
+}
